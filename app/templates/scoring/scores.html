@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge, entry_status, direction %}
+{% block title %}Scores · {{ competition.title }} · EventFlow{% endblock %}
+{% block content %}
+{% set open = competition.phase == "in_progress" %}
+{% set ranked, participation, placement = preview %}
+{% set unscored = board | selectattr("rankable") | selectattr("total", "none") | list %}
+<p class="mb-3"><a href="/organizer/competitions/{{ competition.id }}">{{ icon("arrow-left") }}{{ competition.title }}</a></p>
+<section class="ef-panel" aria-labelledby="scores-title">
+  <div class="ef-panel-titlebar flex-wrap">
+    <h1 id="scores-title" class="ef-title">Scores: {{ competition.title }}</h1>
+    {{ phase_badge(competition.phase) }}
+  </div>
+  <div class="ef-panel-body grid gap-4">
+    <p class="ef-direction">{{ icon("info") }}<span><strong>{{ direction(competition) }}.</strong> One score per entry, from 0 to 999999.99 with up to 2 decimals.</span></p>
+    {% if competition.phase in ("registration", "check_in") %}
+    <div class="ef-alert ef-alert-info">{{ icon("info") }}<p>Scoring opens when the competition starts, {{ competition.starts_at | when }}.</p></div>
+    {% elif competition.phase == "finalized" %}
+    <div class="ef-alert ef-alert-info">{{ icon("lock") }}<p>Results are final. Scores can no longer change. <a href="/competitions/{{ competition.id }}/results">View results</a></p></div>
+    {% endif %}
+  </div>
+
+  {% if board %}
+  <form id="scores-form" method="post" action="/organizer/competitions/{{ competition.id }}/scores" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  </form>
+  <div class="ef-table-wrap rounded-none border-x-0 border-b-0">
+    <table class="ef-table ef-scores">
+      <thead><tr>
+        <th scope="col">Rank</th><th scope="col">Entry</th><th scope="col" class="hidden sm:table-cell">Status</th>
+        <th scope="col">Score</th><th scope="col" class="hidden sm:table-cell"><span class="sr-only">Did not compete</span></th>
+      </tr></thead>
+      <tbody>
+        {% for e in board %}
+        {% set err = score_error if score_error and score_error.entry_id == e.entry_id else none %}
+        {% macro dnc_form() %}
+          {% if open and e.is_present and e.is_eligible %}
+          <form method="post" action="/organizer/competitions/{{ competition.id }}/dnc/{{ e.entry_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="flag" value="{{ 0 if e.did_not_compete else 1 }}">
+            <button class="ef-btn ef-btn-sm whitespace-nowrap" type="submit">{{ "Clear did not compete" if e.did_not_compete else "Did not compete" }}<span class="sr-only">: {{ e.name }}</span></button>
+          </form>
+          {% endif %}
+        {% endmacro %}
+        <tr id="entry-{{ e.entry_id }}" class="{{ 'ef-row-muted' if not e.rankable }} scroll-mt-4">
+          <td class="ef-num">{{ e.entry_rank or "" }}</td>
+          <td>
+            <span class="font-medium">{{ e.name }}</span>
+            <span class="ef-meta block">{% if e.team_name %}Team · {{ e.members }}{% else %}Individual{% endif %}</span>
+            <span class="ef-meta block">{{ e.present_count }} of {{ e.member_count }} checked in</span>
+            {# phones: status and the did-not-compete action sit under the name #}
+            <div class="mt-2 grid justify-items-start gap-2 sm:hidden">{{ entry_status(e) }}{{ dnc_form() }}</div>
+          </td>
+          <td class="hidden whitespace-nowrap sm:table-cell">{{ entry_status(e) }}</td>
+          <td>
+            {% if open and e.rankable %}
+            <label class="sr-only" for="score-{{ e.entry_id }}">Score for {{ e.name }}</label>
+            {# The score shown when the page loaded: an unchanged box is not written back over a newer score. #}
+            <input type="hidden" name="was_{{ e.entry_id }}" value="{{ e.total if e.total is not none else '' }}" form="scores-form">
+            <input class="ef-input ef-input-score" id="score-{{ e.entry_id }}" name="score_{{ e.entry_id }}" form="scores-form"
+              inputmode="decimal" autocomplete="off" value="{{ err.value if err else drafts.get(e.entry_id | string, e.total if e.total is not none else '') }}"
+              {% if err %}aria-invalid="true" aria-describedby="score-{{ e.entry_id }}-error" autofocus{% endif %}>
+            {% if err %}<p class="ef-field-error" id="score-{{ e.entry_id }}-error">{{ icon("circle-alert") }}<span>{{ err.message }}</span></p>{% endif %}
+            {% elif e.total is not none %}<span class="ef-num">{{ e.total }}</span>
+            {% else %}<span class="ef-meta">–</span>{% endif %}
+          </td>
+          <td class="hidden sm:table-cell">{{ dnc_form() }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if open and board | selectattr("rankable") | list %}
+  <div class="ef-panel-body border-t border-[var(--ef-seam)]">
+    <button class="ef-btn ef-btn-primary" type="submit" form="scores-form">{{ icon("circle-check") }}Save scores</button>
+    <p class="ef-hint mt-2">Only boxes you changed are saved; blank ones are skipped. If one is refused, the others keep what you typed.</p>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="ef-panel-body"><p class="ef-meta">Nobody is registered in this competition.</p></div>
+  {% endif %}
+</section>
+
+{% if open %}
+{% if unscored %}
+<section class="ef-bay mt-6" aria-labelledby="finalize-title">
+  <div class="grid gap-3">
+    <h2 id="finalize-title" class="font-semibold">Finalize results</h2>
+    <div class="ef-alert ef-alert-warning">{{ icon("triangle-alert") }}<p>Finalizing is blocked. These entries still need a score: {{ unscored | map(attribute="name") | join(", ") }}. Enter their scores, or mark an entry that did not take part as "did not compete".</p></div>
+  </div>
+</section>
+{% else %}
+<section class="ef-bay mt-6" aria-labelledby="finalize-title">
+  <h2 id="finalize-title" class="font-semibold">Finalize results</h2>
+  <ul class="ef-meta mt-1 grid gap-1">
+    <li>Ranks become final and visible to every student.</li>
+    <li>{{ ranked }} ranked entr{{ "y" if ranked == 1 else "ies" }}; {{ participation }} participation and {{ placement }} placement certificate{{ "" if placement == 1 else "s" }} will be issued (counted when this page loaded).</li>
+    <li>Scores, "did not compete" and check-ins can no longer change, and finalizing cannot be undone.</li>
+  </ul>
+  <details class="mt-3">
+    <summary class="ef-btn ef-btn-sm ef-btn-danger ef-confirm-toggle w-fit cursor-pointer list-none"><span class="ef-when-closed">Finalize…</span><span class="ef-when-open">Cancel</span></summary>
+    <form method="post" action="/organizer/competitions/{{ competition.id }}/finalize" class="mt-3 flex flex-wrap items-center gap-3" data-once>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p>Make the results of {{ competition.title }} final?</p>
+      <button class="ef-btn ef-btn-danger ef-btn-commit" type="submit">Yes, finalize results</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

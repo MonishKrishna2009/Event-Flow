@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}{% from "_ui.html" import flashes %}
+{% block title %}{{ "Edit event" if event else "New event" }} · EventFlow{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+{% set bad = error.field if error else None %}
+{% macro invalid(name) %}{% if bad == name %}aria-invalid="true" aria-describedby="form-error"{% endif %}{% endmacro %}
+<p class="mb-3"><a href="/admin/events">{{ icon("arrow-left") }}<span class="align-middle"> Manage events</span></a></p>
+<section class="ef-panel mx-auto max-w-[40rem]" aria-labelledby="form-title">
+  <div class="ef-panel-titlebar"><h1 id="form-title" class="ef-title">{{ "Edit " ~ event.title if event else "New event" }}</h1></div>
+  <div class="ef-panel-body">
+    {% if not event %}<p class="ef-lede mt-0">The event is saved as a draft. Students see it only after you publish it.</p>{% endif %}
+    <div class="mt-4">{{ flashes() }}</div>
+    <form method="post" class="mt-5" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="ef-field">
+        <label class="ef-label" for="title">Title</label>
+        <input class="ef-input" id="title" name="title" maxlength="150" required value="{{ form.title }}" {{ invalid("title") }} {% if bad in (None, "title") %}autofocus{% endif %}>
+      </div>
+      <div class="ef-field">
+        <label class="ef-label" for="venue">Main venue</label>
+        <input class="ef-input" id="venue" name="venue" maxlength="100" required value="{{ form.venue }}" {{ invalid("venue") }} {% if bad == "venue" %}autofocus{% endif %}>
+      </div>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div class="ef-field !mt-0">
+          <label class="ef-label" for="starts_at">Starts</label>
+          <input class="ef-input" id="starts_at" name="starts_at" type="datetime-local" required value="{{ form.starts_at }}" {{ invalid("starts_at") }} {% if bad == "starts_at" %}autofocus{% endif %}>
+        </div>
+        <div class="ef-field !mt-0">
+          <label class="ef-label" for="ends_at">Ends</label>
+          <input class="ef-input" id="ends_at" name="ends_at" type="datetime-local" required value="{{ form.ends_at }}" {{ invalid("ends_at") }} {% if bad == "ends_at" or (error and not bad) %}autofocus{% endif %}>
+        </div>
+      </div>
+      <div class="ef-field mt-4">
+        <label class="ef-label" for="description">Description <span class="ef-hint">(optional)</span></label>
+        <textarea class="ef-input min-h-[6rem]" id="description" name="description" rows="4">{{ form.description }}</textarea>
+      </div>
+      <button type="submit" class="ef-btn ef-btn-primary mt-6">{{ "Save event" if event else "Create draft event" }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

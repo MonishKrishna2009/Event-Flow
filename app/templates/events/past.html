@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "events/_event_rows.html" import event_rows %}
+{% block title %}Past events · EventFlow{% endblock %}
+{% block content %}
+<section class="ef-panel" aria-labelledby="past-title">
+  <div class="ef-panel-titlebar">
+    <h1 id="past-title" class="ef-title">Past events</h1>
+    <a href="/">Upcoming events</a>
+  </div>
+  {% if events %}
+    {{ event_rows(events, show_deadline=false) }}
+  {% else %}
+    <div class="ef-panel-body"><p class="ef-lede mt-0">No events have finished yet.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge, phase_timeline, team_size %}
+{% block title %}{{ event.title }} · EventFlow{% endblock %}
+{% block content %}
+{% set viewer = current_user() %}
+{% set student = viewer.role == "student" %}
+
+{# Closing time in figures and in words. The words come from the same database clock as the phase. #}
+{% macro closes(c) %}<span class="whitespace-nowrap">{{ c.registration_closes_at | when }}</span> ({{ until(c.registration_closes_at, c.now) }}){% endmacro %}
+
+{# One registration block per competition, students only: staff never register. Registered wins over every phase.
+   A refusal from a form in this section comes back as reg_error and is drawn here, next to the form. #}
+{% macro registration_block(c) %}
+{% set err = reg_error if reg_error and reg_error.section == c.id else none %}
+{# A refusal about a create or join form sits in that form, above its field; anything else at the top of the block. #}
+{% set in_form = err and err.form in ("create", "join") and not c.my_entry_id and c.phase == "registration" and c.max_size >= 2 %}
+{% set section_field %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section" value="{{ c.id }}">{% endset %}
+{% set alone = c.min_size == 1 %}
+{% set teams = c.max_size >= 2 %}
+<div class="ef-reg" id="c-{{ c.id }}-registration">
+  {% if err and not in_form %}
+  <div class="ef-alert ef-alert-error" role="alert" id="c-{{ c.id }}-error">{{ icon("circle-alert") }}<p>{{ err.message }}</p></div>
+  {% endif %}
+  {% if c.my_entry_id %}
+  <p class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span class="ef-note-success">{{ icon("circle-check") }}<span>Registered</span></span>
+    {% if c.my_team_name %}<span>Team {{ c.my_team_name }} · {{ c.my_team_size }} of {{ c.max_size }} members</span>{% endif %}
+    <a href="/me/entries#entry-{{ c.my_entry_id }}">View in My entries<span class="sr-only">: {{ c.title }}</span></a>
+  </p>
+  {% if c.phase in ("registration", "check_in", "in_progress") %}
+  <p class="ef-meta max-w-[65ch]">Next: your personal QR code is in My entries. Show it to an organizer at check-in{% if c.phase == "registration" %}, which opens when registration closes, {{ c.registration_closes_at | when }}{% endif %}.</p>
+  {% endif %}
+  {% elif c.phase == "registration" %}
+  <p id="c-{{ c.id }}-rules" class="max-w-[65ch]">
+    {%- if c.max_size == 1 -%}
+    You enter on your own. Registration closes {{ closes(c) }}, and you can withdraw from My entries until then.
+    {%- else -%}
+    {{ team_size(c) }}. Registration closes {{ closes(c) }}.
+    {%- if c.min_size > 1 %} A team with fewer than {{ c.min_size }} members when registration closes is not ranked.{% endif %}
+    Anyone can leave from My entries until then.
+    {%- endif -%}
+  </p>
+  {% macro create_form() %}
+    {% set create_err = err if err and err.form == "create" else none %}
+    <form method="post" action="/competitions/{{ c.id }}/teams" class="ef-reg-option" data-once novalidate>
+      {{ section_field }}
+      <h3 class="ef-option-title">Create a team<span class="sr-only"> in {{ c.title }}</span></h3>
+      {% if in_form and create_err %}<div class="ef-alert ef-alert-error" role="alert" id="c-{{ c.id }}-error">{{ icon("circle-alert") }}<p>{{ err.message }}</p></div>{% endif %}
+      <div class="ef-field">
+        <label class="ef-label" for="c-{{ c.id }}-team-name">Team name</label>
+        <input class="ef-input" id="c-{{ c.id }}-team-name" name="team_name" maxlength="60" autocomplete="off"
+          aria-describedby="c-{{ c.id }}-team-name-hint{% if create_err and create_err.invalid %} c-{{ c.id }}-error{% endif %}"
+          {% if create_err %}value="{{ create_err.value }}"{% if create_err.invalid %} aria-invalid="true" autofocus{% endif %}{% endif %}>
+        <p class="ef-hint" id="c-{{ c.id }}-team-name-hint">A team is a group entering together. You get a join code to share with the others; every member has the same rights.</p>
+      </div>
+      <button class="ef-btn {{ 'ef-btn-primary' if not alone }} w-full sm:w-fit" type="submit">{{ icon("users") }}Create team<span class="sr-only"> in {{ c.title }}</span></button>
+    </form>
+  {% endmacro %}
+  {% macro join_form() %}
+    {% set join_err = err if err and err.form == "join" else none %}
+    <form method="post" action="/teams/join" class="ef-reg-option" data-once novalidate>
+      {{ section_field }}
+      <h3 class="ef-option-title">Join a team<span class="sr-only"> in {{ c.title }}</span></h3>
+      {% if in_form and join_err %}<div class="ef-alert ef-alert-error" role="alert" id="c-{{ c.id }}-error">{{ icon("circle-alert") }}<p>{{ err.message }}</p></div>{% endif %}
+      <div class="ef-field">
+        <label class="ef-label" for="c-{{ c.id }}-join-code">Join code</label>
+        <input class="ef-input ef-input-code" id="c-{{ c.id }}-join-code" name="join_code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          aria-describedby="c-{{ c.id }}-join-code-hint{% if join_err and join_err.invalid %} c-{{ c.id }}-error{% endif %}"
+          {% if join_err %}value="{{ join_err.value }}"{% if join_err.invalid %} aria-invalid="true" autofocus{% endif %}{% endif %}>
+        <p class="ef-hint" id="c-{{ c.id }}-join-code-hint">6 letters and digits that a teammate shares with you, for example K7M2QX.</p>
+      </div>
+      <button class="ef-btn w-full sm:w-fit" type="submit">{{ icon("log-in") }}Join team<span class="sr-only"> in {{ c.title }}</span></button>
+    </form>
+  {% endmacro %}
+  {% if alone %}
+  <div class="ef-reg-options">
+    <form method="post" action="/competitions/{{ c.id }}/register" class="ef-reg-option" data-once novalidate>
+      {{ section_field }}
+      <button class="ef-btn ef-btn-primary w-full sm:w-fit" type="submit" aria-describedby="c-{{ c.id }}-rules">{{ icon("user-plus") }}Register alone<span class="sr-only"> for {{ c.title }}</span></button>
+    </form>
+  </div>
+  {% if teams %}
+  {# Optional, so folded away: open on wide screens (once.js) and whenever a team form was refused. #}
+  <details class="ef-more" data-team-options {% if in_form %}open{% endif %}>
+    <summary class="ef-more-toggle">{{ icon("users") }}Registering with a team?</summary>
+    <div class="ef-reg-options">{{ create_form() }}{{ join_form() }}</div>
+  </details>
+  {% endif %}
+  {% elif teams %}
+  {# Team-only: creating or joining a team is the way in, so it is never folded away. #}
+  <div class="ef-reg-options">{{ create_form() }}{{ join_form() }}</div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# Venue, team size and scoring; and what each phase means. These live once, in each competition's section. #}
+{% macro facts(c) %}
+<dl class="ef-facts">
+  <dt>Venue</dt><dd>{{ c.venue }}</dd>
+  <dt>Team size</dt><dd>{{ team_size(c) }}</dd>
+  <dt>Scoring</dt><dd>{{ "Higher score wins" if c.higher_wins else "Lower score wins" }}</dd>
+</dl>
+{% endmacro %}
+{% macro phases(c) %}
+{{ phase_timeline(c) }}
+<p class="ef-meta mt-3 max-w-[65ch]">Check-in is when an organizer records that you attended this competition, by scanning your QR code from My entries. Certificates go to members who checked in.</p>
+{% endmacro %}
+
+<section class="ef-panel" aria-labelledby="event-title">
+  <div class="ef-panel-titlebar">
+    <h1 id="event-title" class="ef-title">{{ event.title }}</h1>
+    {% if event.status == "draft" %}<span class="ef-badge">Draft event</span>{% endif %}
+  </div>
+  <div class="ef-panel-body grid gap-1">
+    <p class="ef-meta">{{ icon("calendar") }}{{ day_range(event.starts_at, event.ends_at) }}</p>
+    <p class="ef-meta">{{ icon("map-pin") }}{{ event.venue }}</p>
+    {% if event.description %}<p class="mt-2 max-w-[65ch]">{{ event.description }}</p>{% endif %}
+  </div>
+</section>
+
+{# The index: where to go, and what it means for you. Venue and team size are not repeated here. #}
+<section class="ef-panel mt-6" aria-labelledby="schedule-title">
+  <div class="ef-panel-titlebar"><h2 id="schedule-title" class="ef-subtitle">Competitions</h2></div>
+  {% if competitions %}
+  {% if student %}{% set mine = competitions | selectattr("my_entry_id") | list | length %}{% set open_now = competitions | selectattr("actionable") | list | length %}
+  <p class="ef-meta px-4 py-3" id="my-summary">You are registered in {{ mine }} of {{ competitions | length }} competition{{ "" if competitions | length == 1 else "s" }}. {{ open_now }} {{ "is" if open_now == 1 else "are" }} open for you to register.</p>
+  {% endif %}
+  <div class="ef-table-wrap rounded-none border-0">
+    <table class="ef-table ef-index">
+      <thead><tr><th scope="col">Competition</th><th scope="col" class="hidden sm:table-cell">Starts</th><th scope="col">{{ "Your status" if student else "Status" }}</th></tr></thead>
+      <tbody>
+        {% for c in competitions %}
+        <tr>
+          <td>
+            <a class="ef-index-link" href="#c-{{ c.id }}">{{ c.title }}</a>
+            {# phones: the start time sits under the name #}
+            <span class="ef-meta block sm:hidden">{{ c.starts_at | when }}</span>
+          </td>
+          <td class="hidden whitespace-nowrap sm:table-cell">{{ c.starts_at | when }}</td>
+          <td>
+            {{ phase_badge(c.phase) }}
+            {% if student and c.my_entry_id %}<span class="ef-note-success mt-1">{{ icon("circle-check") }}<span>Registered</span></span>
+            {% elif c.phase == "registration" %}<span class="ef-meta mt-1 block">Closes {{ closes(c) }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ef-panel-body"><p class="ef-lede mt-0">No competitions are published for this event yet. Check back closer to the date.</p></div>
+  {% endif %}
+</section>
+
+{% for c in competitions %}
+{# Students get a compact panel for anything they cannot act on; staff always see the full panel. #}
+{% set compact = student and not c.actionable %}
+<section id="c-{{ c.id }}" class="ef-panel mt-6 scroll-mt-4 {{ 'ef-panel-compact' if compact }}" aria-labelledby="c-{{ c.id }}-title">
+  <div class="ef-panel-titlebar">
+    <h2 id="c-{{ c.id }}-title" class="ef-subtitle">{{ c.title }}</h2>
+    {{ phase_badge(c.phase) }}
+  </div>
+  <div class="ef-panel-body grid gap-4">
+    {% if compact %}
+      {% if c.phase == "finalized" %}
+      <p class="ef-meta">This competition has finished and its results are final. <a href="/competitions/{{ c.id }}/results">View results</a></p>
+      {% endif %}
+      {% if c.my_entry_id or (reg_error and reg_error.section == c.id) %}{{ registration_block(c) }}
+      {% elif c.phase in ("check_in", "in_progress") %}<p class="ef-meta">Registration has closed.</p>{% endif %}
+      <details class="ef-more">
+        <summary class="ef-more-toggle">Details and phases<span class="sr-only"> for {{ c.title }}</span></summary>
+        <div class="grid gap-4 pt-3">
+          {% if c.description %}<p class="max-w-[65ch]">{{ c.description }}</p>{% endif %}
+          {{ facts(c) }}
+          {% if c.phase != "finalized" %}{{ phases(c) }}{% endif %}
+        </div>
+      </details>
+    {% else %}
+      {% if c.description %}<p class="max-w-[65ch]">{{ c.description }}</p>{% endif %}
+      {{ facts(c) }}
+      {% if c.actionable %}
+        {{ registration_block(c) }}
+        <details class="ef-more">
+          <summary class="ef-more-toggle">Phases and times<span class="sr-only"> for {{ c.title }}</span></summary>
+          <div class="pt-3">{{ phases(c) }}</div>
+        </details>
+      {% elif c.phase == "finalized" %}
+        <p class="ef-meta">This competition has finished and its results are final. <a href="/competitions/{{ c.id }}/results">View results</a></p>
+      {% else %}{{ phases(c) }}{% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

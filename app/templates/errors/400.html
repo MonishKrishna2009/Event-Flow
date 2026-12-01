@@ -1,0 +1,7 @@
+{% extends "errors/_error.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Session expired · EventFlow{% endblock %}
+{% block code %}400{% endblock %}{% block code_aria %}400{% endblock %}
+{% block glyph %}{{ icon("refresh") }}{% endblock %}
+{% block heading %}Your session expired{% endblock %}
+{% block body %}The form was out of date, so nothing was saved. Reload the page and try again.{% endblock %}

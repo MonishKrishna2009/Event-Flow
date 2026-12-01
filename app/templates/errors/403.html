@@ -1,0 +1,7 @@
+{% extends "errors/_error.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Not allowed · EventFlow{% endblock %}
+{% block code %}403{% endblock %}{% block code_aria %}403{% endblock %}
+{% block glyph %}{{ icon("lock") }}{% endblock %}
+{% block heading %}This page is not for your account{% endblock %}
+{% block body %}Your role cannot open this page. If you think it should, ask an EventFlow admin.{% endblock %}

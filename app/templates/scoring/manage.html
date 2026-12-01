@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge, team_size, direction %}
+{% block title %}{{ competition.title }} · EventFlow{% endblock %}
+{% block content %}
+{% set p = competition.phase %}
+{% set unscored = board | selectattr("rankable") | selectattr("total", "none") | list %}
+<section class="ef-panel" aria-labelledby="manage-title">
+  <div class="ef-panel-titlebar flex-wrap">
+    <h1 id="manage-title" class="ef-title">{{ competition.title }}</h1>
+    {{ phase_badge(p) }}
+  </div>
+  <div class="ef-panel-body grid gap-6">
+    <dl class="ef-facts">
+      <dt>Event</dt><dd><a href="/events/{{ competition.event_id }}">{{ competition.event_title }}</a></dd>
+      <dt>Starts</dt><dd>{{ competition.starts_at | when }}</dd>
+      <dt>Venue</dt><dd>{{ competition.venue }}</dd>
+      <dt>Team size</dt><dd>{{ team_size(competition) }}</dd>
+      <dt>Scoring</dt><dd>{{ direction(competition) }}</dd>
+      <dt>Checked in</dt><dd><span class="ef-num">{{ attendance.checked_in }}</span> of <span class="ef-num">{{ attendance.total }}</span> members</dd>
+    </dl>
+
+    <ol class="ef-steps-list" aria-label="Competition tasks">
+      <li>
+        <div><h2 class="ef-option-title">Check in</h2>
+          <p class="ef-meta">{% if p in ("check_in", "in_progress") %}Open now.{% elif p == "registration" %}Opens when registration closes, {{ competition.registration_closes_at | when }}.{% else %}Closed.{% endif %}</p></div>
+        {% if p in ("check_in", "in_progress") %}<a class="ef-btn" href="/organizer/competitions/{{ competition.id }}/checkin">{{ icon("circle-check") }}Check in</a>{% endif %}
+      </li>
+      <li>
+        <div><h2 class="ef-option-title">Scores</h2>
+          <p class="ef-meta">{% if p == "in_progress" %}{% if unscored %}{{ unscored | length }} entr{{ "y needs" if unscored | length == 1 else "ies need" }} a score.{% else %}Every ranked entry has a score; ready to finalize.{% endif %}{% elif p == "finalized" %}Final; read only.{% else %}Open once the competition starts, {{ competition.starts_at | when }}.{% endif %}</p></div>
+        {% if p in ("in_progress", "finalized") %}<a class="ef-btn {{ 'ef-btn-primary' if p == 'in_progress' }}" href="/organizer/competitions/{{ competition.id }}/scores">{{ icon("pencil") }}{{ "Enter scores" if p == "in_progress" else "View scores" }}</a>{% endif %}
+      </li>
+      <li>
+        <div><h2 class="ef-option-title">Results</h2>
+          <p class="ef-meta">{% if p == "in_progress" %}Live ranking for staff; students see it once you finalize.{% elif p == "finalized" %}Final and visible to everyone.{% else %}Available once the competition starts.{% endif %}</p></div>
+        {% if p in ("in_progress", "finalized") %}<a class="ef-btn" href="/competitions/{{ competition.id }}/results">{{ icon("users") }}{{ "Live results" if p == "in_progress" else "Results" }}</a>{% endif %}
+      </li>
+    </ol>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% from "_icons.html" import icon %}
+{# Flash messages. Each category pairs a colour with an icon and words, never colour alone. #}
+{% macro flashes() -%}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% set seen = namespace(error=false) %}
+<div class="grid gap-2" role="status" aria-live="polite">
+  {% for category, message in messages %}
+    {% set kind = category if category in ("error", "success") else "info" %}
+    {# The first error alert, wherever it falls, carries id="form-error" so invalid fields can point at it. #}
+    <div class="ef-alert ef-alert-{{ kind }}" {% if kind == "error" %}role="alert"{% if not seen.error %} id="form-error"{% set seen.error = true %}{% endif %}{% endif %}>
+      {{ icon({"error": "circle-alert", "success": "circle-check"}.get(kind, "info")) }}
+      <p>{{ message }}</p>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+{%- endmacro %}
+
+{# Phase badge. The phase always comes from db.phase(); templates never recompute it. #}
+{% set PHASES = {
+  "draft": ("", "Draft"),
+  "registration": ("ef-badge-info", "Registration open"),
+  "check_in": ("ef-badge-warning", "Check-in"),
+  "in_progress": ("ef-badge-success", "In progress"),
+  "finalized": ("", "Results final"),
+} %}
+{% macro phase_badge(phase) -%}
+{% set kind, label = PHASES[phase] %}<span class="ef-badge {{ kind }}">{{ label }}</span>
+{%- endmacro %}
+
+{# Three-step timeline for a published or finalized competition, current step marked in words. #}
+{% macro phase_timeline(c) -%}
+{% set order = ["registration", "check_in", "in_progress"] %}
+{% set current = order.index(c.phase) if c.phase in order else 3 %}
+<ol class="ef-steps" aria-label="Competition phases">
+  {% for name, future, past in [
+      ("Registration", "Closes " ~ (c.registration_closes_at | when), "Closed " ~ (c.registration_closes_at | when)),
+      ("Check-in", "Until " ~ (c.starts_at | when), "Ended " ~ (c.starts_at | when)),
+      ("In progress", "Starts " ~ (c.starts_at | when) ~ " · ends " ~ (c.ends_at | when), ""),
+  ] %}
+  {% set done = loop.index0 < current %}
+  <li class="ef-step" {% if loop.index0 == current %}aria-current="step"{% elif done %}data-state="past"{% endif %}>
+    <span class="ef-step-name">{{ name }}{% if loop.index0 == current %} <span class="ef-step-now">Now</span>{% elif done %} <span class="ef-step-done">Done</span>{% endif %}</span>
+    <span class="ef-step-time">{{ past if done else future }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{# Team size in words: "Individual", "Teams of 2–3", "Teams of 3". #}
+{% macro team_size(c) -%}
+{%- if c.max_size == 1 -%}Individual
+{%- elif c.min_size == 1 -%}Alone or teams of up to {{ c.max_size }}
+{%- elif c.min_size == c.max_size -%}Teams of {{ c.min_size }}
+{%- else -%}Teams of {{ c.min_size }}–{{ c.max_size }}{%- endif -%}
+{%- endmacro %}
+
+{# An entry's scoring state in words, from v_entry_total / v_ranking columns. Never colour alone: the dot and the words. #}
+{% macro entry_status(e) -%}
+{%- if not e.is_present -%}<span class="ef-badge">Absent</span>
+{%- elif not e.is_eligible -%}<span class="ef-badge">Below minimum size</span>
+{%- elif e.did_not_compete -%}<span class="ef-badge">Did not compete</span>
+{%- elif e.total is none -%}<span class="ef-badge ef-badge-warning">Needs a score</span>
+{%- else -%}<span class="ef-badge ef-badge-success">Ranked</span>{%- endif -%}
+{%- endmacro %}
+
+{# Why an entry is not ranked, as a sentence. #}
+{% macro unranked_reason(e) -%}
+{%- if not e.is_present -%}No member checked in.
+{%- elif not e.is_eligible -%}Fewer members than the minimum team size.
+{%- elif e.did_not_compete -%}Marked as did not compete.
+{%- else -%}No score yet.{%- endif -%}
+{%- endmacro %}
+
+{# "Higher score wins" / "Lower score wins". #}
+{% macro direction(c) -%}{{ "Higher score wins" if c.higher_wins else "Lower score wins" }}{%- endmacro %}

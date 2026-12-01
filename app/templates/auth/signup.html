@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}{% from "_ui.html" import flashes %}
+{% block title %}Create an account · EventFlow{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+{% set bad = error.field if error else None %}{% set focus = bad or ("email" if error else "name") %}
+<section class="ef-panel mx-auto mt-4 max-w-[26rem] sm:mt-10" aria-labelledby="signup-title">
+  <div class="ef-panel-titlebar"><h1 id="signup-title" class="ef-title">Create your student account</h1></div>
+  <div class="ef-panel-body">
+    <p class="ef-lede mt-0">Browse events, register alone or with a team, and collect your certificates.</p>
+    <div class="mt-4">{{ flashes() }}</div>
+    <form method="post" action="/signup" class="mt-5" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="ef-field">
+        <label class="ef-label" for="name">Full name</label>
+        <input class="ef-input" id="name" name="name" type="text" autocomplete="name" required maxlength="100"
+               value="{{ form.name }}" {% if bad == "name" %}aria-invalid="true" aria-describedby="form-error"{% endif %}{% if focus == "name" %} autofocus{% endif %}>
+      </div>
+      <div class="ef-field">
+        <label class="ef-label" for="email">Email</label>
+        <input class="ef-input" id="email" name="email" type="email" autocomplete="email" required maxlength="254"
+               value="{{ form.email }}" {% if bad == "email" or (error and not bad) %}aria-invalid="true" aria-describedby="form-error"{% endif %}{% if focus == "email" %} autofocus{% endif %}>
+      </div>
+      <div class="ef-field">
+        <label class="ef-label" for="password">Password</label>
+        <input class="ef-input" id="password" name="password" type="password" autocomplete="new-password" required minlength="8"
+               aria-describedby="password-hint{% if bad == "password" %} form-error{% endif %}" {% if bad == "password" %}aria-invalid="true"{% endif %}{% if focus == "password" %} autofocus{% endif %}>
+        <p id="password-hint" class="ef-hint">At least 8 characters.</p>
+      </div>
+      <button type="submit" class="ef-btn ef-btn-primary ef-btn-block mt-6">{{ icon("user-plus") }}Create account</button>
+    </form>
+  </div>
+  <div class="ef-panel-foot">Already registered? <a href="/login">Log in</a></div>
+</section>
+{% endblock %}

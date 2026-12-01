@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}{% from "_ui.html" import flashes %}
+{% block title %}Log in · EventFlow{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+<section class="ef-panel mx-auto mt-4 max-w-[26rem] sm:mt-10" aria-labelledby="login-title">
+  <div class="ef-panel-titlebar"><h1 id="login-title" class="ef-title">Log in</h1></div>
+  <div class="ef-panel-body">
+    <p class="ef-lede mt-0">Use the email and password for your EventFlow account.</p>
+    <div class="mt-4">{{ flashes() }}</div>
+    <form method="post" action="/login" class="mt-5" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="ef-field">
+        <label class="ef-label" for="email">Email</label>
+        <input class="ef-input" id="email" name="email" type="email" autocomplete="username" required
+               value="{{ email }}" {% if failed %}aria-invalid="true" aria-describedby="form-error"{% endif %} autofocus>
+      </div>
+      <div class="ef-field">
+        <label class="ef-label" for="password">Password</label>
+        <input class="ef-input" id="password" name="password" type="password" autocomplete="current-password" required
+               {% if failed %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
+      </div>
+      <button type="submit" class="ef-btn ef-btn-primary ef-btn-block mt-6">{{ icon("log-in") }}Log in</button>
+    </form>
+  </div>
+  <div class="ef-panel-foot">New student? <a href="/signup">Create an account</a></div>
+</section>
+{% endblock %}

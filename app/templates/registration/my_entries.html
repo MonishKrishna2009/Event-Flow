@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge %}
+{% block title %}My entries · EventFlow{% endblock %}
+{% block content %}
+<section class="ef-panel" aria-labelledby="entries-title">
+  <div class="ef-panel-titlebar"><h1 id="entries-title" class="ef-title">My entries</h1></div>
+  {% if not entries %}
+  <div class="ef-panel-body">
+    <p>You have not entered any competitions yet.</p>
+    <p class="ef-lede">Open an event to see its competitions and register. <a href="/">Browse events</a></p>
+  </div>
+  {% else %}
+  <ul class="ef-rows">
+    {% for e in entries %}
+    <li id="entry-{{ e.entry_id }}" class="ef-row ef-entry scroll-mt-4{% if e.entry_id == new_id %} ef-entry-new{% endif %}" aria-labelledby="entry-{{ e.entry_id }}-title">
+      <div class="grid content-start gap-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 id="entry-{{ e.entry_id }}-title" class="ef-row-title"><a href="/events/{{ e.event_id }}#c-{{ e.competition_id }}">{{ e.title }}</a></h2>
+          {{ phase_badge(e.phase) }}
+          {% if e.entry_id == new_id %}<span class="ef-badge ef-badge-success">Just added</span>{% endif %}
+        </div>
+        <p class="ef-meta">{{ e.event_title }}{% if e.phase == "finalized" %} · <a href="/competitions/{{ e.competition_id }}/results">View results</a>{% endif %}</p>
+        <dl class="ef-facts">
+          <dt>Starts</dt><dd>{{ e.starts_at | when }}</dd>
+          <dt>Venue</dt><dd>{{ e.venue }}</dd>
+          {% if e.team_name %}
+          <dt>Team</dt><dd>{{ e.team_name }}</dd>
+          <dt>Members</dt>
+          <dd>
+            <ul class="ef-members">
+              {% for m in e.members %}<li>{{ m.name }}{% if m.user_id == current_user().id %} <span class="ef-meta">(you)</span>{% endif %}</li>{% endfor %}
+            </ul>
+            <p class="ef-meta">{{ e.member_count }} of {{ e.max_size }} members{% if e.min_size > 1 %} · minimum {{ e.min_size }}{% endif %}</p>
+          </dd>
+          {% if e.phase == "registration" %}{# a code shared after registration closes could only be refused #}
+          <dt>Join code</dt>
+          <dd class="flex flex-wrap items-center gap-2">
+            <span class="ef-code" id="entry-{{ e.entry_id }}-code">{{ e.join_code }}</span>
+            <button type="button" class="ef-btn ef-btn-sm" data-copy="entry-{{ e.entry_id }}-code" hidden>Copy<span class="sr-only"> join code for {{ e.team_name }}</span></button>
+            <span class="ef-meta" data-copy-status aria-live="polite"></span>
+          </dd>
+          {% endif %}
+          {% else %}
+          <dt>Entry</dt><dd>Individual</dd>
+          {% endif %}
+        </dl>
+        {% if e.member_count < e.min_size %}
+        <p class="ef-note-warning">{{ icon("circle-alert") }}<span>Below the minimum team size of {{ e.min_size }}. This entry will not be ranked.</span></p>
+        {% endif %}
+      </div>
+      {% if e.phase != "finalized" %}
+      <figure class="ef-qr">
+        <img src="/me/qr/{{ e.qr_token }}.png" width="160" height="160" alt="QR code for your entry in {{ e.title }}">
+        <figcaption><span class="ef-meta">Your code</span> <span class="ef-num">{{ e.qr_token }}</span></figcaption>
+      </figure>
+      {% endif %}
+      {% if e.phase == "registration" %}
+      {% set last = e.member_count == 1 %}
+      <div class="ef-bay col-span-full">
+        {% if e.team_name %}
+        <h3 class="font-semibold">Leave team</h3>
+        <p class="ef-meta mt-1">{% if last %}You are the only member, so team {{ e.team_name }} and its join code are deleted.{% else %}You leave team {{ e.team_name }}; the other members stay in it.{% endif %} You can register again until registration closes {{ e.registration_closes_at | when }}.</p>
+        {% else %}
+        <h3 class="font-semibold">Withdraw</h3>
+        <p class="ef-meta mt-1">Your entry and its code are deleted. You can register again until registration closes {{ e.registration_closes_at | when }}.</p>
+        {% endif %}
+        {% set verb = "Leave team" if e.team_name else "Withdraw" %}
+        <details class="mt-3">
+          <summary class="ef-btn ef-btn-sm ef-btn-danger ef-confirm-toggle w-fit cursor-pointer list-none"><span class="ef-when-closed">{{ verb }}…<span class="sr-only"> {{ e.team_name or "from " ~ e.title }}</span></span><span class="ef-when-open">Cancel</span></summary>
+          <form method="post" action="/entries/{{ e.entry_id }}/leave" class="mt-3 flex flex-wrap items-center gap-3" data-once>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p>{% if e.team_name %}Leave team {{ e.team_name }} in {{ e.title }}?{% else %}Withdraw from {{ e.title }}?{% endif %}</p>
+            <button class="ef-btn ef-btn-danger ef-btn-commit" type="submit">{{ "Yes, leave team" if e.team_name else "Yes, withdraw" }}</button>
+          </form>
+        </details>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

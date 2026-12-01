@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block content %}
+<section class="ef-panel mx-auto mt-4 max-w-[32rem] sm:mt-10" aria-labelledby="error-title">
+  <div class="ef-panel-titlebar">
+    <h1 id="error-title" class="ef-title flex items-center gap-3"><span class="text-[var(--ef-muted)] [&>svg]:h-5 [&>svg]:w-5">{% block glyph %}{% endblock %}</span>{% block heading %}{% endblock %}</h1>
+    <span class="ef-code text-[var(--ef-muted)]" aria-label="Error code {% block code_aria %}{% endblock %}">{% block code %}{% endblock %}</span>
+  </div>
+  <div class="ef-panel-body">
+    <div>
+      <p class="ef-lede mt-0">{% block body %}{% endblock %}</p>
+      <a class="ef-btn mt-5" href="/">Go to EventFlow home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

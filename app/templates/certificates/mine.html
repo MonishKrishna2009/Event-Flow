@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}My certificates · EventFlow{% endblock %}
+{% block content %}
+<section class="ef-panel" aria-labelledby="certs-title">
+  <div class="ef-panel-titlebar"><h1 id="certs-title" class="ef-title">My certificates</h1></div>
+  {% if not certificates %}
+  <div class="ef-panel-body">
+    <p>You have no certificates yet.</p>
+    <p class="ef-lede">A certificate appears here once a competition you checked in to has final results. <a href="/me/entries">My entries</a></p>
+  </div>
+  {% else %}
+  <ul class="ef-rows">
+    {% for c in certificates %}
+    <li id="cert-{{ c.id }}" class="ef-row ef-cert">
+      <div class="grid content-start gap-2">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 class="ef-row-title"><a href="/competitions/{{ c.competition_id }}/results">{{ c.competition_title }}</a></h2>
+          {% if c.kind == "placement" %}<span class="ef-badge ef-badge-success">Placement · {{ PLACES.get(c.rank, "not ranked") }}</span>
+          {% else %}<span class="ef-badge">Participation</span>{% endif %}
+        </div>
+        <p class="ef-meta">{{ c.event_title }} · {{ day_range(c.starts_at, c.starts_at) }}</p>
+        {% if c.team_name %}<p class="ef-meta">Team {{ c.team_name }}</p>{% endif %}
+        <p class="ef-meta">Verification code <span class="ef-code">{{ c.verification_code }}</span></p>
+      </div>
+      <div class="ef-cert-action">
+        <a class="ef-btn" href="/certificates/{{ c.id }}.pdf">{{ icon("arrow-down") }}Download PDF<span class="sr-only">: {{ "placement" if c.kind == "placement" else "participation" }} certificate for {{ c.competition_title }}</span></a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

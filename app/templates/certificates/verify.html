@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Verify a certificate · EventFlow{% endblock %}
+{% block content %}
+{# Only the fields the design authorises: name, competition, kind, place, date (and the code that was typed). #}
+<section class="ef-panel mx-auto max-w-[36rem]" aria-labelledby="verify-title">
+  <div class="ef-panel-titlebar"><h1 id="verify-title" class="ef-title">Verify a certificate</h1></div>
+  <div class="ef-panel-body grid gap-5">
+    {% if searched %}
+      {% if cert %}
+      <div class="ef-alert ef-alert-success">{{ icon("circle-check") }}<div class="grid gap-2">
+        <p class="ef-result-title">Valid</p>
+        <dl class="ef-facts">
+          <dt>Name</dt><dd>{{ cert.name }}</dd>
+          <dt>Competition</dt><dd>{{ cert.competition_title }}</dd>
+          <dt>Certificate</dt><dd>{{ "Placement" if cert.kind == "placement" else "Participation" }}</dd>
+          {% if cert.kind == "placement" %}<dt>Place</dt><dd>{{ PLACES.get(cert.rank, "not ranked") }}</dd>{% endif %}
+          <dt>Date</dt><dd>{{ day_range(cert.starts_at, cert.starts_at) }}</dd>
+          <dt>Code</dt><dd><span class="ef-code">{{ cert.verification_code }}</span></dd>
+        </dl>
+      </div></div>
+      {% else %}
+      <div class="ef-alert ef-alert-error" role="alert">{{ icon("circle-alert") }}<div class="grid gap-1">
+        <p class="ef-result-title">Not found</p>
+        <p>No certificate has the code <span class="ef-code">{{ code or "(empty)" }}</span>. Check it and try again.</p>
+      </div></div>
+      {% endif %}
+    {% endif %}
+    <form method="get" action="/verify" class="grid gap-3" novalidate>
+      <div class="ef-field">
+        <label class="ef-label" for="code">Verification code</label>
+        <input class="ef-input ef-input-code max-w-[16rem]" id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          aria-describedby="code-hint" {% if searched and not cert %}value="{{ code }}" {% endif %}{% if not searched or not cert %}autofocus{% endif %}>
+        <p class="ef-hint" id="code-hint">The 12 characters after "Verification code" on the certificate.</p>
+      </div>
+      <button class="ef-btn ef-btn-primary w-fit" type="submit">{{ icon("search") }}Verify</button>
+    </form>
+  </div>
+  <div class="ef-panel-foot">Verification works only on the EventFlow laptop.</div>
+</section>
+{% endblock %}

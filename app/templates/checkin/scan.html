@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge %}
+{% block title %}Check in · {{ competition.title }} · EventFlow{% endblock %}
+{% block content %}
+{% set open = competition.phase in ("check_in", "in_progress") %}
+<section class="ef-panel" aria-labelledby="scan-title">
+  <div class="ef-panel-titlebar flex-wrap">
+    <h1 id="scan-title" class="ef-title">Check in: {{ competition.title }}</h1>
+    {{ phase_badge(competition.phase) }}
+  </div>
+  <div class="ef-panel-body grid gap-6">
+    <p class="ef-meta">{{ icon("calendar") }}Starts {{ competition.starts_at | when }} · {{ icon("map-pin") }}{{ competition.venue }}</p>
+
+    {% if not open %}
+    <div class="ef-alert ef-alert-info">{{ icon("info") }}<p>
+      {%- if competition.phase == "registration" -%}Check-in opens when registration closes, {{ competition.registration_closes_at | when }}.
+      {%- elif competition.phase == "finalized" -%}Check-in is closed: the results are final.
+      {%- else -%}Check-in opens once this competition is published and its registration has closed.{%- endif -%}
+    </p></div>
+    {% else %}
+    <div class="ef-scan">
+      <div class="grid content-start gap-4">
+        <form id="scan-form" class="grid gap-3" action="/organizer/competitions/{{ competition.id }}/checkin" method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="ef-field">
+            <label class="ef-label" for="token">Code</label>
+            <div class="flex flex-wrap gap-2">
+              <input class="ef-input ef-input-token" id="token" name="token" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" autofocus aria-describedby="token-hint">
+              <button class="ef-btn ef-btn-primary" type="submit">{{ icon("circle-check") }}Check in</button>
+            </div>
+            <p class="ef-hint" id="token-hint">Type the 16-character code and press Enter. A USB scanner types into this box too.</p>
+          </div>
+        </form>
+
+        <div id="scan-result" class="ef-scan-result" aria-live="polite" aria-atomic="true">
+          <p class="ef-meta">Results appear here. The box is cleared and ready for the next code after each one.</p>
+        </div>
+
+        <p id="scan-queue" class="ef-meta" role="status"></p>
+
+        <div class="ef-scan-log-wrap" hidden>
+          <h2 class="ef-label">Recent scans</h2>
+          <ol id="scan-log" class="ef-scan-log"></ol>
+        </div>
+
+        <section class="ef-camera" aria-labelledby="camera-title">
+          <h2 id="camera-title" class="ef-option-title">Camera</h2>
+          <p class="ef-meta" id="camera-status" role="status">Scan a student's QR code with this laptop's camera.</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="ef-btn" id="camera-start" hidden>{{ icon("camera") }}Start camera</button>
+            <button type="button" class="ef-btn" id="camera-stop" hidden>{{ icon("x") }}Stop camera</button>
+          </div>
+          <div id="reader" class="ef-reader" hidden></div>
+        </section>
+      </div>
+
+      <section aria-labelledby="attendance-title" class="grid content-start gap-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="attendance-title" class="ef-option-title">Attendance</h2>
+          <p><span class="ef-num" id="attendance-count">{{ attendance.checked_in }}</span> of <span class="ef-num">{{ attendance.total }}</span> checked in</p>
+        </div>
+        {% if attendance.members %}
+        <div class="ef-table-wrap">
+          <table class="ef-table">
+            <thead><tr><th scope="col">Name</th><th scope="col" class="hidden sm:table-cell">Team</th><th scope="col">Checked in</th></tr></thead>
+            <tbody>
+              {% for m in attendance.members %}
+              <tr data-name="{{ m.name }}" data-team="{{ m.team_name or '' }}">
+                <td>{{ m.name }}{# phones: the team sits under the name so the row fits #}<span class="ef-meta block sm:hidden">{{ m.team_name or "Individual" }}</span></td>
+                <td class="hidden sm:table-cell">{{ m.team_name or "Individual" }}</td>
+                <td class="whitespace-nowrap" data-when>{% if m.checked_in_at %}{{ m.checked_in_at | when }}{% else %}<span class="ef-meta">Not yet</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="ef-hint">Your scans here update the count and the list. Reload to see scans made on other devices.</p>
+        {% else %}
+        <p class="ef-meta">Nobody is registered in this competition.</p>
+        {% endif %}
+      </section>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if open %}
+{# One template per outcome: icon and words come from here, so no state is shown by colour alone. #}
+<template id="result-ok"><div class="ef-alert ef-alert-success">{{ icon("circle-check") }}<div><p class="ef-result-title">Checked in</p><p class="ef-result-who" data-who></p><p class="ef-meta" data-when></p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="result-already"><div class="ef-alert ef-alert-warning">{{ icon("triangle-alert") }}<div><p class="ef-result-title">Already checked in</p><p class="ef-result-who" data-who></p><p class="ef-meta" data-when></p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="result-wrong_competition"><div class="ef-alert ef-alert-error">{{ icon("ban") }}<div><p class="ef-result-title">Not for this competition</p><p>This code is for a different competition.</p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="result-unknown"><div class="ef-alert ef-alert-error">{{ icon("circle-help") }}<div><p class="ef-result-title">Unknown code</p><p>Check the code below and try again.</p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="result-closed"><div class="ef-alert ef-alert-error">{{ icon("lock") }}<div><p class="ef-result-title">Check-in is closed</p><p>This competition is not accepting check-ins now.</p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="result-error"><div class="ef-alert ef-alert-error">{{ icon("circle-alert") }}<div><p class="ef-result-title">Not checked in</p><p data-message></p><p><span class="ef-code" data-code></span></p></div></div></template>
+<template id="icon-warning">{{ icon("circle-alert") }}</template>
+<script src="{{ url_for('static', filename='vendor/html5-qrcode.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/scan.js') }}" defer></script>
+{% endif %}
+{% endblock %}

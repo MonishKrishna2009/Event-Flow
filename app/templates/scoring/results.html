@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge, unranked_reason, direction %}
+{% block title %}Results · {{ competition.title }} · EventFlow{% endblock %}
+{% block content %}
+{% set final = competition.phase == "finalized" %}
+<div class="mx-auto max-w-[52rem]">
+{% if manager %}<p class="mb-3"><a href="/organizer/competitions/{{ competition.id }}">{{ icon("arrow-left") }}{{ competition.title }}</a></p>{% endif %}
+<section class="ef-panel" aria-labelledby="results-title">
+  <div class="ef-panel-titlebar flex-wrap">
+    <h1 id="results-title" class="ef-title">Results: {{ competition.title }}</h1>
+    {{ phase_badge(competition.phase) }}
+  </div>
+  <div class="ef-panel-body grid gap-4">
+    <p class="ef-direction">{{ icon("info") }}<span><strong>{{ direction(competition) }}.</strong> Tied entries share a rank, and the next rank is skipped (1, 1, 3).</span></p>
+    {% if not final %}
+    <div class="ef-alert ef-alert-info">{{ icon("info") }}<p>Live ranking, not final. Students cannot see this page until the results are finalized.</p></div>
+    {% endif %}
+    {% if mine and final and has_certificates %}
+    <p class="ef-direction">{{ icon("info") }}<span>Your certificates for this competition are in <a href="/me/certificates">My certificates</a>.</span></p>
+    {% endif %}
+    {% if mine and mine.entry_rank is none and final %}
+    <div class="ef-alert ef-alert-info">{{ icon("info") }}<p>Your entry{% if mine.team_name %}, team {{ mine.team_name }},{% endif %} was not ranked: {{ unranked_reason(mine) | lower }}</p></div>
+    {% endif %}
+  </div>
+  {% if ranked %}
+  <div class="ef-table-wrap rounded-none border-x-0 border-b-0">
+    <table class="ef-table">
+      <thead><tr><th scope="col">Rank</th><th scope="col">Entry</th><th scope="col" class="text-right">Score</th></tr></thead>
+      <tbody>
+        {% for r in ranked %}
+        <tr{% if mine and mine.entry_id == r.entry_id %} class="ef-row-mine"{% endif %}>
+          <td class="ef-num ef-rank">{{ r.entry_rank }}</td>
+          <td>
+            <span class="font-medium">{{ r.name }}</span>{% if mine and mine.entry_id == r.entry_id %} <span class="ef-badge ef-badge-info">You</span>{% endif %}
+            <span class="ef-meta block">{% if r.team_name %}Team · {{ r.members }}{% else %}Individual{% endif %}</span>
+          </td>
+          <td class="ef-num text-right">{{ r.total }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ef-panel-body pt-0"><p>No entries were ranked{% if not final %} yet{% endif %}.</p></div>
+  {% endif %}
+</section>
+
+{% if manager and board %}
+{% set unranked = board | rejectattr("entry_rank") | list %}
+{% if unranked %}
+<section class="ef-panel mt-6" aria-labelledby="unranked-title">
+  <div class="ef-panel-titlebar"><h2 id="unranked-title" class="ef-subtitle">Not ranked</h2><span class="ef-meta">Staff only</span></div>
+  <ul class="ef-rows">
+    {% for e in unranked %}
+    <li class="ef-row"><div><span class="font-medium">{{ e.name }}</span> <span class="ef-meta">· {{ unranked_reason(e) }}</span></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if not final %}<p class="mt-4"><a href="/organizer/competitions/{{ competition.id }}/scores">{{ icon("pencil") }}Back to scores</a></p>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% from "_icons.html" import icon %}{% from "_ui.html" import flashes %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}EventFlow{% endblock %}</title>
+  <script>try { var t = localStorage.getItem("ef-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/lexend-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/output.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/once.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/copy.js') }}" defer></script>
+</head>
+<body>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-10 ef-btn">Skip to content</a>
+  {% set user = current_user() if current_user is defined else None %}
+  <header class="ef-topbar">
+    <a href="/" class="ef-wordmark">EventFlow</a>
+    {# Only links whose pages exist. #}
+    {% if user %}
+    {% set here = request.path %}
+    <nav class="ef-nav" aria-label="Main">
+      <a href="/" {% if here == "/" or here.startswith("/events") %}aria-current="page"{% endif %}>Events</a>
+      {% if user.role == "student" %}
+        <a href="/me/entries" {% if here == "/me/entries" %}aria-current="page"{% endif %}>My entries</a>
+        <a href="/me/certificates" {% if here == "/me/certificates" %}aria-current="page"{% endif %}>My certificates</a>
+      {% endif %}
+      {% if user.role in ("organizer", "admin") %}
+        <a href="/organizer" {% if here == "/organizer" %}aria-current="page"{% endif %}>Competitions</a>
+      {% endif %}
+      {% if user.role == "admin" %}
+        <a href="/admin/events" {% if here.startswith("/admin/events") or here.startswith("/admin/competitions") %}aria-current="page"{% endif %}>Manage events</a>
+        <a href="/admin/users" {% if here.startswith("/admin/users") %}aria-current="page"{% endif %}>Users</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+    <div class="ef-topbar-end ml-auto gap-2">
+      <button type="button" id="theme-toggle" class="ef-icon-btn" hidden>
+        <span data-icon="sun">{{ icon("sun") }}</span><span data-icon="moon" hidden>{{ icon("moon") }}</span>
+      </button>
+      {% if user %}
+        <span class="hidden text-[var(--ef-muted)] sm:inline">{{ user.name }}</span>
+        <form method="post" action="/logout" class="ef-topbar-bay">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="ef-btn ef-btn-danger">{{ icon("log-out") }}Log out</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <main id="main" class="ef-main" tabindex="-1">
+    {% block flashes %}<div class="mb-4">{{ flashes() }}</div>{% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import phase_badge, team_size %}
+{% block title %}Competitions · EventFlow{% endblock %}
+{% block content %}
+<section class="ef-panel" aria-labelledby="org-title">
+  <div class="ef-panel-titlebar">
+    <h1 id="org-title" class="ef-title">{{ "All competitions" if current_user().role == "admin" else "Your competitions" }}</h1>
+  </div>
+  {% if competitions %}
+  <div class="ef-table-wrap rounded-none border-0">
+    <table class="ef-table">
+      <thead><tr><th scope="col">Competition</th><th scope="col" class="hidden sm:table-cell">Event</th><th scope="col" class="hidden sm:table-cell">Starts</th><th scope="col" class="hidden sm:table-cell">Team size</th><th scope="col">Phase</th><th scope="col" class="hidden sm:table-cell"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        {% for c in competitions %}
+        <tr>
+          {% set open = c.phase in ("check_in", "in_progress") %}
+          <td class="font-medium"><a href="/organizer/competitions/{{ c.id }}">{{ c.title }}</a>
+            {# phones: the action sits under the name so it never scrolls out of view #}
+            <span class="ef-meta block font-normal sm:hidden">{{ c.event_title }}</span>
+            {% if open %}<div class="mt-2 sm:hidden"><a class="ef-btn ef-btn-sm whitespace-nowrap" href="/organizer/competitions/{{ c.id }}/checkin">{{ icon("circle-check") }}Check in<span class="sr-only"> for {{ c.title }}</span></a></div>{% endif %}
+          </td>
+          <td class="hidden sm:table-cell"><a href="/events/{{ c.event_id }}#c-{{ c.id }}">{{ c.event_title }}</a></td>
+          <td class="hidden whitespace-nowrap sm:table-cell">{{ c.starts_at | when }}</td>
+          <td class="hidden sm:table-cell">{{ team_size(c) }}</td>
+          <td class="whitespace-nowrap">{{ phase_badge(c.phase) }}</td>
+          <td class="hidden text-right sm:table-cell">{% if open %}<a class="ef-btn ef-btn-sm" href="/organizer/competitions/{{ c.id }}/checkin">{{ icon("circle-check") }}Check in<span class="sr-only"> for {{ c.title }}</span></a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ef-panel-body">
+    <p>You are not assigned to any events yet.</p>
+    <p class="ef-lede">An admin assigns organizers to events. Your competitions appear here once they are published.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
